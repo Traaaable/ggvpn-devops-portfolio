@@ -3,11 +3,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
+unset JOURNAL_FILE
 export LAB_SECRETS="$tmp/secrets"
 bash ops/secrets.sh
 dc=(docker compose -p "drill-$$" -f compose.yaml -f ops/compose.yaml)
 cleanup() {
-  if (( $? != 0 )); then "${dc[@]}" logs --tail 12; fi
+  if (( $? != 0 )); then "${dc[@]}" logs --tail 20; fi
   "${dc[@]}" down -v --timeout 5
   rm -rf -- "$tmp"
 }
@@ -36,6 +37,7 @@ wait_for curl -fsS http://127.0.0.1:13000/api/health
 wait_for transition firing
 "${dc[@]}" start web
 wait_for transition resolved
+wait_for python3 ops/check_dashboard.py
 journal - <<'PY'
 import json
 from urllib.request import urlopen

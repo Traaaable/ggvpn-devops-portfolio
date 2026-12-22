@@ -20,6 +20,8 @@ services:
       context: ./ops
       dockerfile: Dockerfile
     command: python -uB journal.py
+    environment:
+      JOURNAL_FILE: ${JOURNAL_FILE:-events.sqlite}
     volumes:
       - ./ops/journal.py:/ops/journal.py:ro
       - ./ops/recovery.py:/ops/recovery.py:ro
@@ -52,7 +54,9 @@ services:
     ports: ["127.0.0.1:13000:3000"]
     secrets: [grafana_password]
     volumes:
-      - ./ops/grafana:/etc/grafana/provisioning/datasources:ro
+      - ./ops/grafana/lab.yaml:/etc/grafana/provisioning/datasources/lab.yaml:ro
+      - ./ops/grafana/provider.yaml:/etc/grafana/provisioning/dashboards/provider.yaml:ro
+      - ./ops/grafana/overview.json:/var/lib/grafana/dashboards/overview.json:ro
 
 volumes:
   journal:

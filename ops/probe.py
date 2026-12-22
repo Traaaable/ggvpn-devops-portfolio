@@ -1,4 +1,5 @@
 """One readiness request per Prometheus scrape. No application payload is exported."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import secrets
 import time
@@ -15,14 +16,24 @@ def post(url, payload):
         print("telemetry delivery failed", url, exc)
 
 
+clients = ThreadPoolExecutor(max_workers=3)
+
+
+def ready():
+    with urlopen("http://web:8080/readyz", timeout=1) as response:
+        return response.status == 200 and b"GG VPN DevOps lab" in response.read(4096)
+
+
 def probe():
     trace = secrets.token_hex(16)
     root, child = secrets.token_hex(8), secrets.token_hex(8)
     start = time.time_ns()
+    # The socket timeout does not bound DNS resolution for a stopped Compose service.
+    request = clients.submit(ready)
     try:
-        with urlopen("http://web:8080/readyz", timeout=1) as response:
-            ok = response.status == 200 and b"GG VPN DevOps lab" in response.read(4096)
-    except OSError:
+        ok = request.result(timeout=1.5)
+    except (OSError, TimeoutError):
+        request.cancel()
         ok = False
     end = time.time_ns()
     log = json.dumps({"trace_id": trace, "ok": ok, "duration_ms": (end-start)//10**6},

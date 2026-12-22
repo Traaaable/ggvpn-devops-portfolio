@@ -1,12 +1,17 @@
 """Record Alertmanager transitions, deduplicating retries for each alert lifecycle."""
 import hmac
 import json
+import os
+import re
 import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-DB = Path("/data/events.sqlite")
+filename = os.getenv("JOURNAL_FILE", "events.sqlite")
+if not re.fullmatch(r"[a-zA-Z0-9_-]+\.sqlite", filename):
+    raise SystemExit("invalid journal filename")
+DB = Path("/data") / filename
 
 
 def record(path, alerts):
@@ -61,6 +66,8 @@ if __name__ == "__main__":
     token = Path("/run/secrets/webhook_token").read_bytes().strip()
     if not token:
         raise SystemExit("empty token")
+    if filename != "events.sqlite" and not DB.is_file():
+        raise SystemExit("requested restored journal not found")
     record(DB, [])
     server = ThreadingHTTPServer(("", 8001), Handler)
     server.auth = b"Bearer " + token
