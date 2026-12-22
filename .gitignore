@@ -13,3 +13,9 @@ dist/
 *.pem
 *.tfstate*
 *.tfvars
+.terraform/
+*.tfplan
+*.tfvars.json
+crash.log
+clouds.yaml
+*.secret

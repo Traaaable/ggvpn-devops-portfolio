@@ -29,11 +29,10 @@ kubectl --context "$KUBE_CONTEXT" label namespace "$namespace" \
   pod-security.kubernetes.io/enforce=restricted \
   pod-security.kubernetes.io/enforce-version=v1.27
 
-"${h[@]}" install review-a charts/ggvpn-web -f values-dev.yaml --wait --timeout 180s
+"${h[@]}" install review-a charts/ggvpn-web -f values-dev.yaml --set-string pageContent=review-a-v1 --wait --timeout 180s
 "${h[@]}" test review-a --logs --timeout 90s
-"${h[@]}" install review-b charts/ggvpn-web -f values-dev.yaml --wait --timeout 180s
+"${h[@]}" install review-b charts/ggvpn-web -f values-dev.yaml --set-string pageContent=review-b-v1 --wait --timeout 180s
 "${h[@]}" test review-b --logs --timeout 90s
-"${h[@]}" uninstall review-b --wait --timeout 60s
 
 test "$("${k[@]}" exec deploy/review-a-ggvpn-web -- id -u)" = 101
 "${k[@]}" exec -i deploy/review-a-ggvpn-web -- sh -s < scripts/check-rootfs.sh
@@ -44,6 +43,7 @@ v2=(-f values-dev.yaml --set-string pageContent=release-v2 --set service.port=80
 new_checksum=$("${k[@]}" get deploy review-a-ggvpn-web -o 'go-template={{index .spec.template.metadata.annotations "checksum/content"}}')
 test "$old_checksum" != "$new_checksum"
 "${h[@]}" test review-a --logs --timeout 90s
+"${h[@]}" test review-b --logs --timeout 90s
 
 # Save the verified revision before changing only the image.
 good_revision=$("${h[@]}" history review-a --max 1 -o json |
@@ -78,5 +78,6 @@ test "$("${k[@]}" get svc review-a-ggvpn-web -o jsonpath='{.spec.ports[0].port}'
 restored_checksum=$("${k[@]}" get deploy review-a-ggvpn-web -o 'go-template={{index .spec.template.metadata.annotations "checksum/content"}}')
 test "$restored_checksum" = "$new_checksum"
 "${h[@]}" test review-a --logs --timeout 90s
+"${h[@]}" test review-b --logs --timeout 90s
 "${h[@]}" history review-a
 echo "PASS: independent releases, restricted runtime, upgrade, failed image pull and rollback to verified revision $good_revision."

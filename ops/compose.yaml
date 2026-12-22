@@ -1,0 +1,63 @@
+# Overlay for ../compose.yaml. All paths are relative to the project root.
+x-python: &python
+  image: python:3.13-alpine
+  user: "65534:65534"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  working_dir: /ops
+
+services:
+  probe:
+    <<: *python
+    command: python -uB probe.py
+    volumes:
+      - ./ops/probe.py:/ops/probe.py:ro
+  journal:
+    <<: *python
+    image: ggvpn-journal:lab
+    build:
+      context: ./ops
+      dockerfile: Dockerfile
+    command: python -uB journal.py
+    volumes:
+      - ./ops/journal.py:/ops/journal.py:ro
+      - ./ops/recovery.py:/ops/recovery.py:ro
+      - journal:/data
+    secrets: [webhook_token]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:19090:9090"]
+    volumes:
+      - ./ops/monitoring:/etc/prometheus:ro
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=6h"]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command: ["--config.file=/etc/alertmanager/config.yml", "--cluster.listen-address="]
+    volumes:
+      - ./ops/monitoring/alertmanager.yml:/etc/alertmanager/config.yml:ro
+    secrets: [webhook_token]
+  jaeger:
+    image: jaegertracing/jaeger:2.6.0
+    ports: ["127.0.0.1:16686:16686"]
+  loki:
+    image: grafana/loki:3.5.3
+    command: ["-config.file=/etc/loki/local-config.yaml", "-auth.enabled=false"]
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_password
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    ports: ["127.0.0.1:13000:3000"]
+    secrets: [grafana_password]
+    volumes:
+      - ./ops/grafana:/etc/grafana/provisioning/datasources:ro
+
+volumes:
+  journal:
+secrets:
+  webhook_token:
+    file: ${LAB_SECRETS:?Set LAB_SECRETS}/webhook_token
+  grafana_password:
+    file: ${LAB_SECRETS:?Set LAB_SECRETS}/grafana_password

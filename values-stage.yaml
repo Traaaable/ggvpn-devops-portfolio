@@ -1,0 +1,6 @@
+replicaCount: 2
+pdb:
+  enabled: true
+  minAvailable: 1
+pageContent: |
+  <!doctype html><html><body><h1>GG VPN DevOps lab — stage</h1></body></html>
