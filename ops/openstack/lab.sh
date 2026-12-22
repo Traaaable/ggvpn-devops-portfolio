@@ -10,12 +10,12 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/ggvpn-lab/$env_name"
 mkdir -p "$state"
 export TF_DATA_DIR="$state/.terraform"
 export TF_VAR_environment="$env_name"
-terraform init -input=false -backend-config="path=$state/terraform.tfstate"
+terraform init -input=false -backend-config="path=$state/terraform.tfstate" >&2
 case "${2:-plan}" in
-  plan) terraform plan -out="$state/plan.tfplan" ;;
+  plan) terraform plan -var="environment=$env_name" -out="$state/plan.tfplan" ;;
   show) terraform show "$state/plan.tfplan" ;;
   apply) terraform apply "$state/plan.tfplan" && rm "$state/plan.tfplan" ;;
   output) terraform output -raw private_ip ;;
-  destroy) terraform destroy ;;
+  destroy) terraform destroy -var="environment=$env_name" ;;
   *) exit 2 ;;
 esac
