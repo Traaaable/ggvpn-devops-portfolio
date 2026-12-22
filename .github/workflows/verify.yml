@@ -58,3 +58,15 @@ jobs:
           cluster_name: portfolio-ci
           wait: 120s
       - run: KUBE_CONTEXT=kind-portfolio-ci bash scripts/integration.sh
+  operations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: bash ops/drill.sh
+  openstack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: bash ops/openstack/check.sh

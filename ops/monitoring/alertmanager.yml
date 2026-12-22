@@ -1,0 +1,14 @@
+route:
+  receiver: journal
+  group_by: [alertname, job, instance]
+  group_wait: 2s
+  group_interval: 5s
+  repeat_interval: 1h
+receivers:
+  - name: journal
+    webhook_configs:
+      - url: http://journal:8001/events
+        send_resolved: true
+        http_config:
+          authorization:
+            credentials_file: /run/secrets/webhook_token

@@ -1,0 +1,17 @@
+groups:
+  - name: lab
+    rules:
+      - alert: WebUnavailable
+        expr: (lab_probe_success{job="synthetic"} == 0) and on(job, instance) (up{job="synthetic"} == 1)
+        for: 20s
+        labels: {severity: critical}
+        annotations:
+          summary: Web readiness check failed for 20s
+          runbook: ops/INCIDENT.md#webunavailable
+      - alert: MonitoringTargetDown
+        expr: up{job=~"synthetic|journal"} == 0
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: A monitoring target is unreachable
+          runbook: ops/INCIDENT.md#monitoringtargetdown

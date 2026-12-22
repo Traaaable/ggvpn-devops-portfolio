@@ -1,0 +1,33 @@
+rule_files: [rules.yml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'up{job="synthetic",instance="probe:8000"}'
+        values: '1x8 0x7'
+      - series: 'lab_probe_success{job="synthetic",instance="probe:8000"}'
+        values: '1 0x5 1x2 0x7'
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: WebUnavailable
+        exp_alerts: []
+      - eval_time: 25s
+        alertname: WebUnavailable
+        exp_alerts:
+          - exp_labels: {job: synthetic, instance: "probe:8000", severity: critical}
+            exp_annotations:
+              summary: Web readiness check failed for 20s
+              runbook: ops/INCIDENT.md#webunavailable
+      - eval_time: 35s
+        alertname: WebUnavailable
+        exp_alerts: []
+      - eval_time: 75s
+        alertname: WebUnavailable
+        exp_alerts: []
+      - eval_time: 75s
+        alertname: MonitoringTargetDown
+        exp_alerts:
+          - exp_labels: {job: synthetic, instance: "probe:8000", severity: warning}
+            exp_annotations:
+              summary: A monitoring target is unreachable
+              runbook: ops/INCIDENT.md#monitoringtargetdown
