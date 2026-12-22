@@ -33,7 +33,10 @@ helm --kube-context "$KUBE_CONTEXT" rollback demo 1 \
 helm --kube-context "$KUBE_CONTEXT" test demo -n portfolio-demo --logs
 ```
 
-Номер для rollback выбирается из history, а не всегда равен 1.
+В примере выше ревизия 1 — исходная установка, к которой мы возвращаемся после демонстрации обновления. В своей среде выберите нужную ревизию из `helm history`.
+
+В `scripts/integration.sh` после успешного `helm test` сохраняется номер обновлённой ревизии с содержимым `release-v2` и портом 8081. Следующее обновление меняет только образ. Скрипт проверяет причину сбоя (`ErrImagePull` или `ImagePullBackOff`), выполняет откат и сверяет порт, checksum и HTTP-ответ.
+
 `--wait` сам по себе не откатывает неудачный upgrade. В интеграционном сценарии
 это сделано явно. Для автоматического отката Helm 3 использует `--atomic`,
 Helm 4 — `--rollback-on-failure`; проверяйте `helm upgrade --help` своей версии.

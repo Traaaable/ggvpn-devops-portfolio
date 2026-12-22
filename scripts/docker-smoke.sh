@@ -9,6 +9,6 @@ trap '"${dc[@]}" down --timeout 10' EXIT
   test "$(id -u)" = 101
   test "$(wget -qO- http://127.0.0.1:8080/healthz)" = ok
   wget -qO- http://127.0.0.1:8080/ | grep -q "GG VPN DevOps lab"
-  if touch /etc/should-not-write 2>/dev/null; then exit 1; fi
 '
+"${dc[@]}" exec -T web sh -s < scripts/check-rootfs.sh
 echo "PASS: Docker build, healthcheck, HTTP, UID 101 and read-only root filesystem."

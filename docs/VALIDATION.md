@@ -2,6 +2,10 @@
 
 Дата: **20 октября 2026 года** (Омск, UTC+6).
 
+Это результаты исходного локального прогона. Впоследствии в тестах появилась
+проверка флага `ro` у корневой точки монтирования и проверка отката
+к последней успешной ревизии. Их результаты см. в [запусках CI](https://github.com/Traaaable/ggvpn-devops-portfolio/actions).
+
 Локальная среда: Docker Engine 28.3.2, Helm 4.3.1,
 Kubernetes 1.35.5+k3s1 в существующем k3d-кластере.
 Все изменения Kubernetes выполнялись в новых временных namespace.
@@ -12,7 +16,7 @@ Kubernetes 1.35.5+k3s1 в существующем k3d-кластере.
 | `helm lint --strict`: default, dev, ingress + HPA + NetworkPolicy | PASS |
 | 9 контрактных тестов, включая разные release names и ConfigMap | PASS |
 | Kubernetes API dry-run для default и набора опциональных ресурсов | PASS |
-| Docker Compose: build, healthcheck, HTTP, UID 101, read-only rootfs | PASS |
+| Docker Compose: build, healthcheck, HTTP, UID 101, запрет записи в `/etc` | PASS |
 | Установка двух независимых Helm-релизов | PASS |
 | Helm test: health, readiness, точное содержимое страницы, запрет выдачи nginx.conf | PASS |
 | Upgrade содержимого страницы и порта Service | PASS |

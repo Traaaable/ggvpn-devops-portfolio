@@ -1,26 +1,38 @@
-# GG VPN — Docker и Helm: практическая работа
+# GG VPN · Инфраструктура сервиса и проверка релизов в Kubernetes
 
-Самостоятельный воспроизводимый стенд для демонстрации контейнеризации,
-развёртывания и сопровождения веб-сервиса в Kubernetes. В основе — учебный chart
-GG VPN, доработанный до проверяемого сценария установки, обновления и отката.
-Дополнительно приложены обезличенные фрагменты существующего VPN-проекта.
+[![Verify portfolio](https://github.com/Traaaable/ggvpn-devops-portfolio/actions/workflows/verify.yml/badge.svg)](https://github.com/Traaaable/ggvpn-devops-portfolio/actions/workflows/verify.yml)
 
-Это практическая работа на Nginx. Она не является утверждением о переносе
-боевого GG VPN в Kubernetes или об эксплуатации GKE.
+GG VPN — сервис подписок с Telegram-ботом, личным кабинетом и оплатой.
+В [разборе проекта](docs/CASE.md) я описал, как автоматизировал подключение
+серверов через Terraform и Ansible и как использовал ИИ для анализа логов.
 
-## Что посмотреть
+В открытой части проекта можно изучить [конфигурацию bot, web и worker](examples/ggvpn-app)
+и [шаблон агента мониторинга](examples/ansible). Это обезличенные фрагменты.
+Для экспериментов с Docker и Helm здесь есть отдельный стенд на статическом
+Nginx. Он запускается без исходников сервиса и доступа к рабочей инфраструктуре.
 
-| Файл | Назначение |
+## Что проверяет стенд
+
+В исходном Helm chart имя ConfigMap было задано вручную. При смене имени
+релиза Pod ссылался на отсутствующий ConfigMap. Ошибка проявлялась при установке,
+хотя сам YAML оставался валидным.
+
+Теперь Deployment и ConfigMap используют общий шаблон имени. Проверки идут на трёх уровнях.
+
+1. [Контрактные тесты](tests/test_chart.py) сверяют ссылки между ресурсами
+   после `helm template` для разных имён релиза и наборов параметров.
+2. [Helm test](charts/ggvpn-web/templates/tests/test-connection.yaml) обращается
+   к Service и сравнивает SHA-256 полученной страницы с ожидаемым значением.
+3. [Интеграционный тест](scripts/integration.sh) устанавливает два релиза в одном
+   namespace. Затем обновляет страницу и порт, воспроизводит сбой загрузки
+   образа и возвращает последнюю проверенную ревизию.
+
+| Задача | Где смотреть |
 |---|---|
-| [Helm chart](charts/ggvpn-web) | Deployment, Service, ConfigMap, probes, Ingress, HPA, PDB, NetworkPolicy |
-| [Dockerfile](docker/web/Dockerfile), [Compose](compose.yaml) | Запускаемый web-стенд без root, с read-only rootfs и лимитами |
-| [Контрактные проверки](tests/test_chart.py) | Связи ресурсов, произвольные release names, порт сервиса, обновление ConfigMap |
-| [Проверка в Kubernetes](scripts/integration.sh) | Два независимых релиза, upgrade, контролируемый сбой и rollback |
-| [DNSTT](examples/dnstt) | Многоэтапная Go-сборка с закреплённой версией |
-| [GG VPN app](examples/ggvpn-app) | Фрагменты реальной архитектуры bot/web/worker; требуют исходников приложения |
-| [Ansible](examples/ansible) | Параметризованный Compose агента мониторинга |
-| [Отчёт проверки](docs/VALIDATION.md) | Выполненные проверки и границы доказанного |
-| [Кейс проекта](docs/CASE.md) | Контекст практического опыта |
+| Запустить Nginx от UID 101 с доступом на запись в `/tmp` | [Dockerfile](docker/web/Dockerfile) и [Compose](compose.yaml) |
+| Проверить probes, лимиты, HPA, Ingress, PDB и NetworkPolicy | [Helm chart](charts/ggvpn-web) и [руководство](docs/RUNBOOK.md) |
+| Сопоставить результаты с условиями испытаний | [Отчёт о локальных проверках](docs/VALIDATION.md) и [GitHub Actions](https://github.com/Traaaable/ggvpn-devops-portfolio/actions) |
+| Посмотреть многоэтапную сборку Go-приложения | [DNSTT](examples/dnstt) |
 
 ## Docker: быстрый запуск
 
@@ -67,6 +79,8 @@ kubectl --context "$KUBE_CONTEXT" delete namespace portfolio-demo
 
 ## Проверки
 
+Для интеграционного сценария нужны Python 3, Bash, Helm и kubectl.
+
 ```bash
 python3 -m venv .venv
 . .venv/bin/activate
@@ -82,21 +96,11 @@ KUBE_CONTEXT=your-test-context bash scripts/integration.sh
 обновление и восстановление прежней версии. В конце удаляет свой namespace.
 Не запускайте нагрузочные эксперименты на рабочем кластере.
 
-Инструкции по Ingress/TLS, HPA, диагностике и обновлению:
-[RUNBOOK.md](docs/RUNBOOK.md). Сценарий объяснения работы на интервью:
-[INTERVIEW.md](docs/INTERVIEW.md).
+Порядок обновления, диагностика и дополнительные проверки Ingress, HPA
+и NetworkPolicy описаны в [руководстве по эксплуатации](docs/RUNBOOK.md).
 
-## CI
+## Происхождение кода
 
-GitHub Actions содержит проверки chart, Docker smoke test и отдельный
-Kubernetes integration job. CI не разворачивает приложение на внешних серверах
-и не использует production-секреты. Текущий статус запусков смотрите во вкладке
-Actions; наличие workflow само по себе не доказывает успешный запуск.
-
-## Происхождение
-
-Chart переработан из локальной лабораторной работы `ggvpn-web` версии 0.2.0.
-Часть helpers и шаблонов происходят из стандартного каркаса Helm.
-Docker/Ansible-фрагменты взяты из GG VPN и адаптированы для публичного примера.
-Доработка и проверки выполнены с помощью Codex; автору портфолио следует уметь
-самостоятельно повторить сценарии и объяснить решения.
+В основе стенда лежит учебный chart `ggvpn-web` версии 0.2.0 с шаблонами Helm.
+Примеры Docker и Ansible адаптированы из GG VPN. При доработке стенда,
+написании тестов и документации я использовал Codex.
